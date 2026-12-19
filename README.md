@@ -1,65 +1,92 @@
 # Campus Cart
 
-A student marketplace for used textbooks, cycles, electronics and hostel essentials. Students list items with up to four photos, browse by price and condition, save favourites, negotiate in private messages and arrange campus pickup. Sellers edit, mark sold, relist or delete their own listings. Prices are in Indian rupees. The application does not process payments.
+**Ascent Labs · Level 3 Flagship · Option A**  
+[Try Campus Cart](https://campus-cart-neon.vercel.app/) · [View source](https://github.com/AkaiAyu/campus-cart) · [Check API health](https://campus-cart-neon.vercel.app/api/health)
 
-## Run on Windows
+Campus Cart helps students at one college sell things they no longer need. A seller can upload a photo of a calculator, set a price and suggest a pickup spot. Buyers can compare listings, save an item and negotiate in a private conversation. Students arrange pickup and payment themselves.
 
-1. Stop the previous server with Ctrl+C. Extract into a fresh folder. Open the folder containing package.json in VS Code.
-2. Use Node.js 24. Run the following in PowerShell if starting fresh.
+## Try it with two accounts
 
-       Copy-Item .env.example .env
+The public demo uses evaluation mode. Use fictional details and unique test passwords. Reviewers can register without a campus invite. Evaluation data is stored in separate MongoDB collections. The campus configuration supports a college email suffix and invite code. Mailbox ownership verification is a future improvement.
 
-3. Edit .env locally. Set MONGODB_URI to your own connection string including the database name. You may instead copy your existing .env into the new folder and update its credentials. Use the Atlas host exactly as displayed in Connect → Drivers. Percent-encode reserved characters in the password. Keep .env private.
-4. Run the following from the project folder.
+1. **Seller** — Register, open **Sell item** and publish an item with one to four photos, a price, category, condition, pickup spot and description.
+2. **Buyer** — Open the site in a private window and register a second account. Search for the seller's item, apply filters and tap the heart. Refresh **Saved** to check that the item stays there.
+3. **Both** — Open that listing and select **Message seller**. Reply from **Messages** in the seller window. The visible inbox checks for updates about every five seconds.
+4. **Seller** — Open **My listings** to edit the price, mark the item sold or relist it. Sold items disappear from Explore but keep a Sold label in Saved. Deleting a listing also removes its conversations and saved references.
 
-       npm ci
-       npm run dev
+Use a newly created listing for messaging. The sample products illustrate the catalogue and have no active sellers.
 
-5. Visit http://localhost:3000 and keep the terminal open. The command builds React then starts Express. After changing frontend code, rebuild. For a previously built app, use npm start.
+## Sample output
 
-To use previous accounts locally, keep your original database name, NODE_ENV=development and EVALUATION_MODE=false. To rehearse the internship demo, set EVALUATION_MODE=true and restart. Switching modes changes the collections in use. Existing records remain in their original collections.
+A successful request to `GET /api/health` returns `OK`. Here is an excerpt from a guest response to `GET /api/state` showing one sample listing. Prices are in Indian rupees.
 
-## Choose the right access mode
+```json
+{
+  "items": [
+    {
+      "title": "Mountain bike · 21 speed",
+      "price": 4500,
+      "category": "Cycles",
+      "condition": "Good",
+      "location": "North Gate",
+      "sold": false
+    }
+  ]
+}
+```
 
-| Mode | Account access | Collections |
-| --- | --- | --- |
-| Local development | Any email unless restricted in .env | users, sessions, items, messages |
-| Internship evaluation | Any valid email format, no invite required | evaluation_users, evaluation_sessions, evaluation_items, evaluation_messages |
-| Campus production | Configured email suffix and invite code | users, sessions, items, messages |
+## Stack and architecture
 
-Evaluation mode is opt-in. Anyone with access to the URL can create accounts and upload listings. Use only test details. Guests see examples, signed-in reviewers see shared test listings. Samples have no active seller and cannot receive messages. The nine examples seed when the collection is empty, unless SEED=false. Disable evaluation mode after review. Separate collections prevent accidental mixing through the app. Use a separate Atlas database and restricted credentials for stronger isolation.
+| Layer | Implementation |
+| --- | --- |
+| Frontend | React, Vite, CSS and Lucide icons in `src/`. Search, category filtering, price limits, condition and sorting run in the browser. |
+| API | Node.js and Express in `app.js`. The local entry point is `server.js`. Vercel routes API requests through `api/market.js`. |
+| Database | MongoDB Atlas via the official Node.js driver. Collections store users, sessions, items and messages. Evaluation collections have a separate prefix. |
+| Photos | The browser resizes photos before upload. Sharp validates and converts them to WebP. MongoDB stores the bytes with the listing. The API serves images separately from listing metadata. |
+| Access control | Salted scrypt password hashes, expiring database sessions, HTTP-only cookies, seller ownership checks and conversation membership checks. |
+| Hosting | Vercel serves the Vite build and Node.js function on the same domain. |
 
-## Deploy the full app on Vercel
+## Run locally
 
-1. Rotate previously exposed passwords in Atlas. Create or use a database user with readWrite only on the intended database. Restrict it to the correct cluster. Allow access from the intended network, including the deployment's outbound network. A local IP access entry alone may not cover the host.
-2. Put this folder's contents at the root of a private Git repository. Confirm the root contains package.json, vercel.json, api/ and src/. Check git status before pushing. Never upload .env, credentials, generated builds or the original project ZIP.
-3. Import the repository in Vercel. Use the Vite preset and Node 24. The included configuration builds dist and routes /api/* to the Node function. Do not configure npm start as the build command.
-4. Set environment variables for the deployment before building. Never prefix secrets with VITE_. Keep local .env out of deployment and let Vercel set NODE_ENV.
-5. Deploy. Open /api/health on the deployed domain and confirm OK. Then run the walkthrough below on the live URL. Test access in a signed-out browser before sharing the link with reviewers.
+Install Node.js 24 with npm and have a local MongoDB instance or Atlas database available.
 
-| Variable | Internship evaluation | Campus production |
-| --- | --- | --- |
-| MONGODB_URI | Required private URI with database name | Required private URI with database name |
-| EVALUATION_MODE | true | false |
-| CAMPUS_NAME | Your display name for the campus | Your college name |
-| EMAIL_DOMAIN | Omit | Required domain without @ |
-| CAMPUS_CODE | Omit | Required private invite of at least 12 characters |
-| SEED | true for examples | Ignored |
+```sh
+git clone https://github.com/AkaiAyu/campus-cart.git
+cd campus-cart
+npm ci
+```
 
-Redeploy after changing settings. No additional file storage service is needed. A profile with a matching email suffix and shared invite is not proof of email ownership. Add email verification or institutional sign-in before opening registration to real students.
+Copy `.env.example` to `.env` in the folder containing `package.json`. On Windows PowerShell run `Copy-Item .env.example .env`. On macOS or Linux run `cp .env.example .env`. Configure your database connection privately, including the database name. For Atlas, allow the developer machine's network and grant the application read/write access to the intended database.
 
-## Reviewer walkthrough
+```sh
+npm run dev
+```
 
-1. Sign up as a seller with a unique test email and password. Upload a photo and publish a ₹799 calculator.
-2. Keep the seller window open. Use a separate incognito window to register a second account as the buyer. Look for the new listing, save it and refresh.
-3. Open the buyer's saved item and message the seller. Reply in the seller's Messages tab. Allow about five seconds while the inbox is visible.
-4. Edit the price, try search and filters, mark sold and relist. A sold item should stay in Saved and disappear from Explore.
-5. Remove your test listing. Deletion removes associated conversations and wishlist entries.
+Open [localhost:3000](http://localhost:3000). This command builds the frontend once and starts Express. After frontend changes, rebuild with `npm run build`. Use `npm start` to start an existing build.
 
-## Development and testing
+### Environment variables
 
-- src/main.jsx, src/Art.jsx and src/style.css contain the React screens, SVG hero and styles.
-- app.js implements authentication, permissions, photo storage and the API. server.js starts local Express. api/market.js is the Vercel entry point.
-- shared.js contains validation and examples. public/photos holds their static images.
-- In a separate terminal run npm test against a running local server on port 3000 with a disposable database and open registration. The integration test creates three random test users and removes its test listing. Avoid running it on live data.
-- This is a small-project implementation. It loads listing metadata and the signed-in user's chat history together and polls for changes. For a larger rollout, add pagination, shared rate limiting across instances, moderation, storage quotas and backups. Review Vercel plan eligibility and usage before sharing an internship deployment.
+| Name | Purpose |
+| --- | --- |
+| `MONGODB_URI` | Database connection string. Required on Vercel. |
+| `EVALUATION_MODE` | Selects isolated reviewer accounts and listings with open registration. |
+| `CAMPUS_NAME` | College display name. |
+| `SEED` | Controls sample listings in an empty development or evaluation collection. |
+| `EMAIL_DOMAIN` | Permitted college email suffix for restricted campus deployments. |
+| `CAMPUS_CODE` | Private registration invite for restricted campus deployments. |
+| `PORT` | Optional local server port. |
+| `NODE_ENV` | Runtime mode. Managed by the hosting platform when deployed. |
+| `TRUST_PROXY` | Optional proxy configuration for self-hosted Express. |
+| `VERCEL` | Platform-provided deployment indicator. |
+
+Keep credentials in local or hosting environment settings. Never commit a private environment file.
+
+## Testing and deployment
+
+With a local server running against a disposable database and open registration, run `npm test` in another terminal. The test creates three users and checks sign-in, image upload, editing, saved items, private replies, seller permissions, sold status, relisting and deletion. It leaves test users in the database.
+
+For Vercel, import the repository root using the Vite preset. Configure the database connection and either evaluation mode or restricted campus access. Verify that the deployed function can reach Atlas. After deployment check the health endpoint and repeat the two-account walkthrough on the live site.
+
+## Limitations
+
+Listing metadata and conversation history load together. Pagination and incremental message updates would reduce traffic as usage grows. Before a real campus rollout, add email verification, reporting tools and upload quotas.
